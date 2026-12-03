@@ -1,35 +1,32 @@
 # 🔬 Forensic Entity-Action Profiler (FEAP)
 
-An advanced Object-Oriented NLP dashboard for decoding weaponized language and logistical ciphers within illicit networks, specifically tailored for the Epstein email corpus.
+An object-oriented NLP dashboard for exploratory forensic-linguistic analysis of an email corpus. It was built around the publicly released Epstein emails (see [epstein-email-corpus](https://github.com/amxxn-xon/epstein-email-corpus)) and brings parsing, entity networks, topic models and time-series views into one place.
 
 ---
 
-## ⚡ Quick Start for Windows
-
-Follow these steps to set up the profiler on any Windows machine.
+## ⚡ Quick start (Windows)
 
 ### 1. Prerequisites
-- **Python 3.10 or higher** installed.
-- Ensure `pip` is added to your System PATH.
+- **Python 3.10 or higher**
+- `pip` on your system PATH
 
-### 2. Installation (The "One Command" Fix)
-Open a terminal in the project directory and run:
+### 2. Install
+Open a terminal in the project folder and run:
 
 ```powershell
 pip install -r requirements.txt
 ```
 
-*This command installs the stable PyTorch CPU engine, Transformers, spaCy, and all analytical dependencies.*
+*This installs the PyTorch CPU build, Transformers, spaCy and the other analysis libraries.*
 
-### 3. Model Setup
-Download the core English language model for the Syntactic X-Ray:
+### 3. Download the spaCy model
+The Syntactic X-Ray module needs spaCy's small English model:
 
 ```powershell
 python -m spacy download en_core_web_sm
 ```
 
-### 4. Run the Dashboard
-Launch the interface with:
+### 4. Run the dashboard
 
 ```powershell
 streamlit run app.py
@@ -37,24 +34,21 @@ streamlit run app.py
 
 ---
 
-## 🧩 Forensic Architecture
+## 🧩 Modules
 
-The application is structured into five core analytical modules:
-
-1.  **🧬 Syntactic X-Ray**: Dependency-parsing to uncover the grammatical structure of coded communications.
-2.  **🕸 Entity Spiderweb**: Interactive co-occurrence mapping of Persons, Organisations, and Locations.
-3.  **🫧 Topic Decoder**: Unsupervised LDA modeling to find hidden thematic contexts.
-4.  **📈 Diachronic Timeline**: Time-series analysis of linguistic density and modal hedging.
-5.  **⚡ Threat Assessor**: Deep-learning intent classification (Zero-shot) to score illicit patterns.
+1. **🧬 Syntactic X-Ray**: dependency parsing, to look at who does what to whom in each message.
+2. **🕸 Entity Spiderweb**: an interactive co-occurrence network of people, organisations and places.
+3. **🫧 Topic Decoder**: unsupervised LDA topic modelling.
+4. **📈 Diachronic Timeline**: how lexical density and modal hedging change over time.
+5. **⚡ Threat Assessor** (exploratory): zero-shot intent labelling with a pretrained model. The labels have not been validated against human annotation, so treat them as prompts for close reading, not findings.
 
 ---
 
-## 📁 Project Structure
-- `app.py`: The Streamlit dashboard (UI).
-- `engine.py`: The backend processing engine (OOP).
-- `data/`: Contains the cleaned and annotated corpus JSON files.
-- `.streamlit/config.toml`: Custom configuration to resolve PyTorch/Streamlit watcher conflicts.
+## 📁 Project structure
+- `app.py`: the Streamlit dashboard (UI)
+- `engine.py`: the processing engine (OOP)
+- `data/`: the cleaned and annotated corpus as JSON
+- `.streamlit/config.toml`: settings that stop the PyTorch/Streamlit file watcher from clashing
 
 ---
-**Author**: Ameen K.P | EFLU  Hyderabad
-
+**Author**: [Ameen](https://github.com/amxxn-xon)
