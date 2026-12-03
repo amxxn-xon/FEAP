@@ -3,7 +3,7 @@ engine.py — Forensic Entity-Action Profiler
 Core OOP engine: CorpusProcessor base class + 5 analytical subclasses.
 
 Lemalock Hypothesis — Computational Pragmatics Framework
-Author: Ameen K.P | EFLU
+Author: Ameen
 
 IMPROVEMENTS:
 - AI-powered dynamic wordlist expansion (replaces static dictionaries)
@@ -84,7 +84,7 @@ _ANNOTATED_PATH  = os.path.join(_BASE, "data", "epstein_annotated.json")
 # STATIC WORDLISTS (Fallback — used when AI expansion is unavailable)
 # These are kept as seeds; the AIWordlistExpander enriches them at runtime.
 # ─────────────────────────────────────────────────────────────────────────────
-FOOD_CODE_WORDS = {
+FOOD_TERMS = {
     'pizza', 'hotdog', 'hot dog', 'pasta', 'ice cream', 'cheese',
     'burger', 'walnut', 'sauce', 'chicken', 'menu', 'dessert',
     'appetizer', 'entree', 'recipe', 'catering', 'buffet',
@@ -92,7 +92,7 @@ FOOD_CODE_WORDS = {
     'beef jerky', 'jerky', 'milk', 'grape juice', 'grape'
 }
 
-EUPHEMISM_WORDS = {
+CANDIDATE_EUPHEMISMS = {
     'massage', 'party', 'entertainment', 'model', 'modeling',
     'young', 'girl', 'girls', 'friend', 'friends', 'special',
     'arrangement', 'gift', 'package', 'delivery', 'service',
@@ -120,7 +120,7 @@ LOGISTIC_VERBS = {
 class AIWordlistExpander:
     """
     Uses a zero-shot NLI model to dynamically decide whether corpus words
-    belong to forensic categories (food cipher, euphemism, logistical verb,
+    belong to analysis categories (food term, candidate euphemism, logistical verb,
     hedge). Much more accurate than static dictionaries.
     """
     _pipeline = None
@@ -128,10 +128,10 @@ class AIWordlistExpander:
     _cache = {}
 
     CATEGORIES = {
-        "food_code": "This word is used as a food-related code word or culinary euphemism in illicit communications",
-        "euphemism": "This word is used as a euphemism or coded language to conceal illicit activity",
+        "food_terms": "This word refers to food, drink or catering",
+        "euphemism": "This word is often used euphemistically or indirectly in correspondence",
         "logistic":  "This word describes a logistical coordination action like scheduling, transporting, or arranging",
-        "hedge":     "This word is a modal hedge that reduces commitment or obscures intent in written communication",
+        "hedge":     "This word is a modal hedge that softens or reduces commitment in written communication",
     }
 
     @classmethod
@@ -183,8 +183,8 @@ class AIWordlistExpander:
     @classmethod
     def _static_fallback(cls, word: str, category: str) -> bool:
         w = word.lower()
-        if category == "food_code":   return w in FOOD_CODE_WORDS
-        if category == "euphemism":   return w in EUPHEMISM_WORDS
+        if category == "food_terms":   return w in FOOD_TERMS
+        if category == "euphemism":   return w in CANDIDATE_EUPHEMISMS
         if category == "logistic":    return w in LOGISTIC_VERBS
         if category == "hedge":       return w in HEDGE_WORDS
         return False
@@ -197,8 +197,8 @@ class AIWordlistExpander:
         as belonging to `category`. Merges with the static seed set.
         """
         static_bases = {
-            "food_code": set(FOOD_CODE_WORDS),
-            "euphemism": set(EUPHEMISM_WORDS),
+            "food_terms": set(FOOD_TERMS),
+            "euphemism": set(CANDIDATE_EUPHEMISMS),
             "logistic":  set(LOGISTIC_VERBS),
             "hedge":     set(HEDGE_WORDS),
         }
@@ -213,7 +213,7 @@ class AIWordlistExpander:
     def get_dynamic_wordlists(cls, corpus) -> dict:
         """
         Build all four dynamic wordlists from corpus vocabulary.
-        Returns dict with keys: food_code, euphemism, logistic, hedge.
+        Returns dict with keys: food_terms, euphemism, logistic, hedge.
         """
         # Collect top 80 frequent corpus words (excluding very common stop words)
         stop = {'the','a','an','is','it','in','on','at','to','for','of','and',
@@ -227,7 +227,7 @@ class AIWordlistExpander:
         top_words = [w for w, _ in Counter(all_words).most_common(100)]
 
         return {
-            "food_code": cls.expand_corpus_wordlist(top_words, "food_code"),
+            "food_terms": cls.expand_corpus_wordlist(top_words, "food_terms"),
             "euphemism": cls.expand_corpus_wordlist(top_words, "euphemism"),
             "logistic":  cls.expand_corpus_wordlist(top_words, "logistic"),
             "hedge":     cls.expand_corpus_wordlist(top_words, "hedge"),
@@ -245,17 +245,17 @@ class AITopicInterpreter:
     """
     _pipeline = None
 
-    FORENSIC_TOPIC_LABELS = [
+    TOPIC_LABELS = [
         "Logistical coordination and travel planning",
-        "Social grooming and relationship management",
+        "Social and relationship management",
         "Financial transactions and payments",
-        "Coded food/service euphemisms for illicit activity",
+        "Food, hospitality and service language",
         "Legal and administrative communication",
-        "Interpersonal pressure and coercion",
+        "Requests, directives and pressure",
         "Media and public relations management",
         "General routine correspondence",
         "Event planning and scheduling",
-        "Identity concealment and information suppression",
+        "Confidentiality and discretion",
     ]
 
     @classmethod
@@ -290,7 +290,7 @@ class AITopicInterpreter:
         text = f"An email cluster whose most distinctive words are: {top_words}."
 
         try:
-            result = pipe(text, candidate_labels=cls.FORENSIC_TOPIC_LABELS, multi_label=False)  # type: ignore
+            result = pipe(text, candidate_labels=cls.TOPIC_LABELS, multi_label=False)  # type: ignore
             best_label = result["labels"][0]
             confidence = round(result["scores"][0] * 100, 1)
 
@@ -322,25 +322,25 @@ class AITopicInterpreter:
     def _forensic_note(cls, label: str) -> str:
         notes = {
             "Logistical coordination and travel planning":
-                "🚨 High forensic relevance — coordinates movement of people/assets.",
-            "Social grooming and relationship management":
-                "🔴 Critical — language patterns consistent with grooming behaviour.",
+                "🔵 Logistics: arranging travel, schedules or deliveries.",
+            "Social and relationship management":
+                "🟣 Social: keeping up contacts and relationships.",
             "Financial transactions and payments":
-                "🔶 Significant — may indicate payment for services rendered covertly.",
-            "Coded food/service euphemisms for illicit activity":
-                "🟡 Cipher alert — food/service language as coded substitution.",
+                "🟢 Financial: payments, invoices or transfers.",
+            "Food, hospitality and service language":
+                "🟡 Food and hospitality: worth a close read for non-literal uses.",
             "Legal and administrative communication":
-                "🔵 Monitor — may contain suppression or legal-cover strategies.",
-            "Interpersonal pressure and coercion":
-                "🔴 Critical — language consistent with coercive control.",
+                "🔵 Legal or administrative correspondence.",
+            "Requests, directives and pressure":
+                "🟠 Directive: requests, instructions or pressure on the reader.",
             "Media and public relations management":
-                "🟠 Notable — possible reputation management / narrative control.",
+                "🟠 Media and reputation management.",
             "General routine correspondence":
-                "⚪ Low forensic weight — appears to be standard communication.",
+                "⚪ Routine correspondence.",
             "Event planning and scheduling":
-                "🟡 Contextual — scheduling language may encode real logistics.",
-            "Identity concealment and information suppression":
-                "🔴 Critical — signals deliberate information control.",
+                "🟡 Events and scheduling.",
+            "Confidentiality and discretion":
+                "🟣 Confidentiality: requests for discretion or privacy.",
         }
         return notes.get(label, "ℹ️ Review manually for contextual significance.")
 
@@ -349,15 +349,15 @@ class AITopicInterpreter:
         """Rule-based fallback when transformer is unavailable."""
         food_signals    = {'food','pizza','chicken','dinner','lunch','menu','cake'}
         logistic_signals = {'schedule','transport','arrange','book','travel','flight'}
-        coerce_signals  = {'must','need','expect','required','demand','force'}
+        directive_signals  = {'must','need','expect','required','demand','force'}
 
         top = set(words[:6])
         if top & food_signals:
-            label = "Coded food/service euphemisms for illicit activity"
+            label = "Food, hospitality and service language"
         elif top & logistic_signals:
             label = "Logistical coordination and travel planning"
-        elif top & coerce_signals:
-            label = "Interpersonal pressure and coercion"
+        elif top & directive_signals:
+            label = "Requests, directives and pressure"
         else:
             label = "General routine correspondence"
 
@@ -650,7 +650,7 @@ class EntitySpiderweb(CorpusProcessor):
         }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MODULE 3 — HIDDEN CONTEXT DECODER  (Gensim LDA + AI topic interpretation)
+# MODULE 3 — TOPIC DECODER  (Gensim LDA + AI topic interpretation)
 # ─────────────────────────────────────────────────────────────────────────────
 class ContextDecoder(CorpusProcessor):
     """
@@ -809,20 +809,21 @@ class DiachronicTimeline(CorpusProcessor):
         }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MODULE 5 — THREAT ASSESSOR  (HuggingFace zero-shot)
+# MODULE 5 — INTENT LABELLER  (HuggingFace zero-shot, exploratory)
 # ─────────────────────────────────────────────────────────────────────────────
-FORENSIC_LABELS = [
+INTENT_LABELS = [
     "Logistical Coordination",
-    "Veiled Coercion",
-    "Social Grooming",
+    "Directive or Request",
+    "Social Relationship",
     "Financial Transaction",
     "Routine Communication",
-    "Information Suppression",
-    "Coded Language Usage",
+    "Confidentiality or Discretion",
+    "Indirect or Euphemistic Language",
 ]
 
-class ThreatAssessor(CorpusProcessor):
-    """Zero-shot intent classification using HuggingFace Transformers."""
+class IntentLabeller(CorpusProcessor):
+    """Exploratory zero-shot intent labelling with HuggingFace Transformers.
+    Labels are suggestions for close reading; they are not validated against human annotation."""
     _pipeline = None
 
     @classmethod
@@ -846,7 +847,7 @@ class ThreatAssessor(CorpusProcessor):
 
     def assess_email(self, email_body: str, labels = None) -> dict:
         if labels is None:
-            labels = FORENSIC_LABELS
+            labels = INTENT_LABELS
 
         pipe    = self.get_pipeline()
         snippet = email_body[:512]  # type: ignore

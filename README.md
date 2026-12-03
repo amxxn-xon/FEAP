@@ -40,7 +40,7 @@ streamlit run app.py
 2. **🕸 Entity Spiderweb**: an interactive co-occurrence network of people, organisations and places.
 3. **🫧 Topic Decoder**: unsupervised LDA topic modelling.
 4. **📈 Diachronic Timeline**: how lexical density and modal hedging change over time.
-5. **⚡ Threat Assessor** (exploratory): zero-shot intent labelling with a pretrained model. The labels have not been validated against human annotation, so treat them as prompts for close reading, not findings.
+5. **⚡ Intent Labeller** (exploratory): zero-shot intent labelling with a pretrained model. The labels have not been validated against human annotation, so treat them as prompts for close reading, not findings.
 
 ---
 

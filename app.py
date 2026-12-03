@@ -1,18 +1,18 @@
 """
 app.py — Forensic Entity-Action Profiler
 Streamlit Dashboard | Computational Pragmatics Framework
-Author: Ameen K.P | EFLU
+Author: Ameen
 
 IMPROVEMENTS:
-- Email overlay modal on click (FEAP, Timeline, Raw Corpus, Threat Assessor, Spiderweb)
-- Progress bars for all background processes (NER, LDA, Threat Assessor)
+- Email overlay modal on click (FEAP, Timeline, Raw Corpus, Intent Labeller, Spiderweb)
+- Progress bars for all background processes (NER, LDA, Intent Labeller)
 - AI-powered LDA topic descriptions
 - AI-powered dynamic wordlists
 - Spiderweb reset-view button
 - Spiderweb node click → email list overlay
 - Larger email scale (slider up to 300)
 - Timeline email ID click → overlay
-- Threat assessor multi-email detail expansion
+- Intent labeller multi-email detail expansion
 """
 
 import streamlit as st  # type: ignore
@@ -21,9 +21,9 @@ import sys, os, time
 sys.path.insert(0, os.path.dirname(__file__))
 from engine import (  # type: ignore
     CorpusProcessor, SyntacticXRay, EntitySpiderweb,
-    ContextDecoder, DiachronicTimeline, ThreatAssessor,
+    ContextDecoder, DiachronicTimeline, IntentLabeller,
     AIWordlistExpander, AITopicInterpreter,
-    FORENSIC_LABELS, FOOD_CODE_WORDS, EUPHEMISM_WORDS,
+    INTENT_LABELS, FOOD_TERMS, CANDIDATE_EUPHEMISMS,
 )
 
 # ── Page config ──────────────────────────────────────────────────────────────
@@ -115,10 +115,10 @@ html,body,[class*="css"]{font-family:'Inter',sans-serif;}
 .score-bar{height:10px;border-radius:5px;background:#edf2f7;border:1px solid #e2e8f0;}
 .score-fill{height:10px;border-radius:5px;}
 
-.threat-badge{display:inline-block;padding:6px 16px;border-radius:8px;font-weight:800;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.02em;}
-.threat-high  {background:#fff5f5;color:#e53e3e;border:1.5px solid #feb2b2;}
-.threat-medium{background:#fffaf0;color:#dd6b20;border:1.5px solid #fbd38d;}
-.threat-low   {background:#f0fff4;color:#38a169;border:1.5px solid #9ae6b4;}
+.intent-badge{display:inline-block;padding:6px 16px;border-radius:8px;font-weight:800;font-size:0.85rem;text-transform:uppercase;letter-spacing:0.02em;}
+.intent-high  {background:#fff5f5;color:#e53e3e;border:1.5px solid #feb2b2;}
+.intent-medium{background:#fffaf0;color:#dd6b20;border:1.5px solid #fbd38d;}
+.intent-low   {background:#f0fff4;color:#38a169;border:1.5px solid #9ae6b4;}
 
 .hero{background:linear-gradient(135deg,#f1f5f9 0%,#ffffff 100%);border:1px solid var(--border);
     border-radius:20px;padding:24px 45px 22px;margin-bottom:24px;box-shadow:0 4px 20px rgba(0,0,0,0.03);}
@@ -194,9 +194,9 @@ def pos_pill(text: str, pos: str, is_keyword: bool) -> str:
     return (f'<span class="token-pill {cls}">{text}'
             f'<span style="display:block;font-size:0.6rem;opacity:0.7">{pos}</span></span>')
 
-def threat_badge(label: str, score: float) -> str:
-    cls = "threat-high" if score > 60 else "threat-medium" if score > 35 else "threat-low"
-    return f'<span class="threat-badge {cls}">⚡ {label} — {score}%</span>'
+def intent_badge(label: str, score: float) -> str:
+    cls = "intent-high" if score > 60 else "intent-medium" if score > 35 else "intent-low"
+    return f'<span class="intent-badge {cls}">⚡ {label} — {score}%</span>'
 
 def score_bar(label: str, score: float, color: str = "#63b3ed") -> str:
     width = min(score, 100)
@@ -275,7 +275,7 @@ with st.sidebar:
             Forensic Entity-Action Profiler
         </div>
         <div style="font-size:0.68rem;color:#4a5568;margin-top:8px;border-top:1px solid rgba(99,179,237,0.12);padding-top:8px;">
-            EFLU · Ameen K.P
+            Ameen
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -329,7 +329,7 @@ with st.sidebar:
     mod_spider  = st.toggle("🕸 Entity Spiderweb",    value=True)
     mod_topic   = st.toggle("🫧 Context Decoder",     value=True)
     mod_timeline= st.toggle("📈 Diachronic Timeline", value=True)
-    mod_threat  = st.toggle("⚡ Threat Assessor",     value=True)
+    mod_intent  = st.toggle("⚡ Intent Labeller",     value=True)
 
     st.markdown("---")
     num_topics = st.slider("LDA Topics (Module 3)", 3, 8, 5)
@@ -337,7 +337,7 @@ with st.sidebar:
 
     # AI features toggle
     use_ai_wordlists = st.toggle("🤖 AI Wordlist Expansion", value=True,
-        help="Use AI model to dynamically expand forensic wordlists from corpus vocabulary")
+        help="Use an AI model to expand the wordlists from corpus vocabulary")
     use_ai_topics    = st.toggle("🤖 AI Topic Interpretation", value=True,
         help="Use AI to interpret and label LDA topics with forensic descriptions")
 
@@ -355,7 +355,7 @@ st.markdown(f"""
 <div class="hero">
     <h1 class="hero-title">Forensic Entity-Action <span>Profiler</span></h1>
     <p class="hero-sub">
-        Computational pragmatics framework for decoding weaponized language within illicit networks.<br>
+        An exploratory computational-pragmatics dashboard for a public email corpus.<br>
         Currently profiling: <strong style="color:#3182ce">"{keyword}"</strong> across the Epstein FOIA corpus.
     </p>
 </div>
@@ -381,8 +381,8 @@ except Exception as e:
 def get_ai_wordlists(keyword_key: str, enabled: bool) -> dict:
     if not enabled:
         return {
-            "food_code": set(FOOD_CODE_WORDS),
-            "euphemism": set(EUPHEMISM_WORDS),
+            "food_terms": set(FOOD_TERMS),
+            "euphemism": set(CANDIDATE_EUPHEMISMS),
             "logistic":  set(),
             "hedge":     set(),
         }
@@ -392,31 +392,31 @@ def get_ai_wordlists(keyword_key: str, enabled: bool) -> dict:
         return AIWordlistExpander.get_dynamic_wordlists(corpus)
     except Exception:
         return {
-            "food_code": set(FOOD_CODE_WORDS),
-            "euphemism": set(EUPHEMISM_WORDS),
+            "food_terms": set(FOOD_TERMS),
+            "euphemism": set(CANDIDATE_EUPHEMISMS),
             "logistic":  set(),
             "hedge":     set(),
         }
 
 # Show a subtle AI status bar if enabled
 if use_ai_wordlists:
-    with st.spinner("🤖 Building AI-expanded forensic wordlists from corpus vocabulary…"):
+    with st.spinner("🤖 Building AI-expanded wordlists from corpus vocabulary…"):
         ai_wordlists = get_ai_wordlists(keyword, use_ai_wordlists)
-        active_food = ai_wordlists["food_code"]
+        active_food = ai_wordlists["food_terms"]
         active_euph = ai_wordlists["euphemism"]
         # Show diff vs static
-        new_food = active_food - FOOD_CODE_WORDS
-        new_euph = active_euph - EUPHEMISM_WORDS
+        new_food = active_food - FOOD_TERMS
+        new_euph = active_euph - CANDIDATE_EUPHEMISMS
         if new_food or new_euph:
             st.markdown(
                 f'<div class="progress-status">🤖 AI Wordlist: added '
-                f'<strong style="color:#63b3ed">{len(new_food)}</strong> food-cipher terms, '
+                f'<strong style="color:#63b3ed">{len(new_food)}</strong> food terms, '
                 f'<strong style="color:#fc8181">{len(new_euph)}</strong> euphemism terms from corpus vocabulary.</div>',
                 unsafe_allow_html=True
             )
 else:
-    active_food = set(FOOD_CODE_WORDS)
-    active_euph = set(EUPHEMISM_WORDS)
+    active_food = set(FOOD_TERMS)
+    active_euph = set(CANDIDATE_EUPHEMISMS)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # OVERVIEW METRICS
@@ -438,7 +438,7 @@ st.markdown("<div style='margin:8px 0'></div>", unsafe_allow_html=True)
 # TABS
 # ─────────────────────────────────────────────────────────────────────────────
 tab_labels = ["🧬 X-Ray", "🕸 Spiderweb", "🫧 Topic Decoder",
-              "📈 Timeline", "⚡ Threat Assessor", "📋 Raw Corpus"]
+              "📈 Timeline", "⚡ Intent Labeller", "📋 Raw Corpus"]
 tabs = st.tabs(tab_labels)
 
 
@@ -449,7 +449,7 @@ with tabs[0]:
     section_header("🧬", "Syntactic X-Ray", "Dependency Parsing · spaCy")
     st.markdown(f"""<p style="color:#718096;font-size:0.83rem;margin-bottom:18px">
     Dependency-parse sentences containing <strong style="color:#fbd38d">"{keyword}"</strong> to reveal whether it’s surrounded by
-    logistical verbs, modal hedges, or subordinate clauses — the hallmarks of a pragmatic cipher.
+    logistical verbs, modal hedges, or subordinate clauses — cues that a word may carry a non-literal, pragmatic meaning.
     </p>""", unsafe_allow_html=True)
 
     if not mod_xray:
@@ -700,13 +700,13 @@ with tabs[1]:
             </div>""", unsafe_allow_html=True)
 
 # ════════════════════════════════════════════════════════════
-# MODULE 3 — CONTEXT DECODER (LDA)
+# MODULE 3 — TOPIC DECODER (LDA)
 # ════════════════════════════════════════════════════════════
 with tabs[2]:
-    section_header("🫧", "Hidden Context Decoder", "Unsupervised LDA · Gensim")
+    section_header("🫧", "Topic Decoder", "Unsupervised LDA · Gensim")
     st.markdown(f"""<p style="color:#718096;font-size:0.83rem;margin-bottom:18px">
     Latent Dirichlet Allocation clusters background vocabulary in emails containing
-    <strong style="color:#fbd38d">"{keyword}"</strong> into hidden semantic groups —
+    <strong style="color:#fbd38d">"{keyword}"</strong> into latent semantic groups —
     statistically proving whether the network discusses culinary themes or logistical coordination.
     {"<br><span style='color:#63b3ed;font-size:0.78rem'>🤖 AI topic interpretation enabled — each topic will receive a forensic description.</span>" if use_ai_topics else ""}
     </p>""", unsafe_allow_html=True)
@@ -745,7 +745,7 @@ with tabs[2]:
                 else:
                     t1, t2 = st.columns(2)
                     metric_card(tdata["emails_analysed"], "Emails in LDA corpus", t1)
-                    metric_card(tdata["num_topics"],      "Hidden topics extracted", t2)
+                    metric_card(tdata["num_topics"],      "Topics extracted", t2)
 
                     st.markdown("<div style='margin:14px 0'></div>", unsafe_allow_html=True)
 
@@ -818,7 +818,7 @@ with tabs[2]:
         else:
             st.markdown("""
             <div class="email-card" style="text-align:center;padding:32px;color:#718096">
-                Click <strong style="color:#63b3ed">Run LDA Topic Modeling</strong> to decode hidden contexts.<br>
+                Click <strong style="color:#63b3ed">Run LDA Topic Modeling</strong> to find latent topics.<br>
                 <span style="font-size:0.78rem">Requires Gensim. Adjust topic count in the sidebar.</span>
             </div>""", unsafe_allow_html=True)
 
@@ -938,23 +938,23 @@ with tabs[3]:
             st.warning(f"⚠️ {e}")
 
 # ════════════════════════════════════════════════════════════
-# MODULE 5 — THREAT ASSESSOR
+# MODULE 5 — INTENT LABELLER
 # ════════════════════════════════════════════════════════════
 with tabs[4]:
-    section_header("⚡", "Threat Assessor", "Zero-Shot Classification · HuggingFace")
+    section_header("⚡", "Intent Labeller (exploratory)", "Zero-Shot Classification · HuggingFace")
     st.markdown("""<p style="color:#718096;font-size:0.83rem;margin-bottom:18px">
-    A HuggingFace Transformer classifies each email’s pragmatic intent into forensic labels
-    with a confidence percentage — <em>objectively</em>, without human bias or assumption.
+    A pretrained HuggingFace zero-shot model suggests the closest intent label for each email, with a confidence score.
+    The labels have not been validated against human annotation, so read them as prompts for close reading, not findings.
     </p>""", unsafe_allow_html=True)
 
-    if not mod_threat:
+    if not mod_intent:
         st.info("Module disabled in sidebar.")
     else:
         col_a, col_b = st.columns([2, 1])
         with col_a:
-            st.markdown("<p style='color:#a0aec0;font-size:0.8rem;margin-bottom:6px'>Custom forensic labels (one per line):</p>", unsafe_allow_html=True)
+            st.markdown("<p style='color:#a0aec0;font-size:0.8rem;margin-bottom:6px'>Custom intent labels (one per line):</p>", unsafe_allow_html=True)
             labels_input = st.text_area(
-                "Labels", value="\n".join(FORENSIC_LABELS),
+                "Labels", value="\n".join(INTENT_LABELS),
                 height=160, label_visibility="collapsed", key="labels_ta"
             )
         with col_b:
@@ -989,7 +989,7 @@ with tabs[4]:
 
                 if st.button("⚡ Assess This Email", key="btn_assess_single"):
                     try:
-                        ta = ThreatAssessor()
+                        ta = IntentLabeller()
                         prog_ta = st.progress(0, text="Loading transformer model (first run ~30s)…")
                         prog_ta.progress(30, text="Model loaded. Running classification…")
                         result  = ta.assess_email(target_email["body"], custom_labels)
@@ -999,15 +999,15 @@ with tabs[4]:
 
                         label_colors = {
                             "Logistical Coordination":  "#63b3ed",
-                            "Veiled Coercion":          "#fc8181",
-                            "Social Grooming":          "#fbd38d",
+                            "Directive or Request":          "#fc8181",
+                            "Social Relationship":          "#fbd38d",
                             "Financial Transaction":    "#68d391",
                             "Routine Communication":    "#a0aec0",
-                            "Information Suppression":  "#d6bcfa",
-                            "Coded Language Usage":     "#f6ad55",
+                            "Confidentiality or Discretion":  "#d6bcfa",
+                            "Indirect or Euphemistic Language":     "#f6ad55",
                         }
                         
-                        badge = threat_badge(result['top_label'], result['top_score'])
+                        badge = intent_badge(result['top_label'], result['top_score'])
                         score_bars_html = "".join(
                             score_bar(s["label"], s["score"], label_colors.get(s["label"], "#63b3ed"))
                             for s in result["all_scores"]
@@ -1015,7 +1015,7 @@ with tabs[4]:
                         st.markdown(f"""
                         <div class="email-card" style="border-color:var(--accent); margin-top:-8px;">
                             <div style="margin-bottom:12px">{badge}</div>
-                            <strong style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">All Threat Scores</strong>
+                            <strong style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">All Label Scores</strong>
                             <div style="margin-top:8px;">{score_bars_html}</div>
                         </div>""", unsafe_allow_html=True)
                     except RuntimeError as e:
@@ -1027,7 +1027,7 @@ with tabs[4]:
             # ── Batch mode ────────────────────────────────────────────────────
             if st.button(f"⚡ Assess Top {n_assess} Emails", key="btn_assess_batch"):
                 try:
-                    ta      = ThreatAssessor()
+                    ta      = IntentLabeller()
                     results = []
                     prog_batch = st.progress(0, text="Loading transformer model…")
                     pipe = ta.get_pipeline()
@@ -1044,7 +1044,7 @@ with tabs[4]:
                     time.sleep(0.3)
                     prog_batch.empty()
 
-                    st.session_state["threat_results"] = results
+                    st.session_state["intent_results"] = results
 
                 except RuntimeError as e:
                     st.warning(f"⚠️ {e}")
@@ -1054,30 +1054,30 @@ with tabs[4]:
                         body_lower = e["body"].lower()
                         signals = []
                         if any(v in body_lower for v in ["schedule","arrange","transport","book"]):
-                            signals.append("🚨 Logistical Coordination")
+                            signals.append("🔵 Logistical verbs")
                         if any(h in body_lower for h in ["would","could","if you","perhaps"]):
                             signals.append("🔶 Modal Hedging Detected")
                         if any(f in body_lower for f in active_food):
-                            signals.append("🟡 Food Code Word Present")
+                            signals.append("🟡 Food term present")
                         if any(eu in body_lower for eu in active_euph):
-                            signals.append("🔴 Euphemism Present")
+                            signals.append("🟠 Candidate euphemism present")
                         signals_html = " ".join(
                             f'<span class="wl-tag">{s}</span>' for s in signals
                         ) or "<span style='color:#718096'>No strong signals</span>"
                         results.append({**e, "signals_html": signals_html, "fallback": True})  # type: ignore
-                    st.session_state["threat_results"] = results
+                    st.session_state["intent_results"] = results
 
             # ── Display stored results ────────────────────────────────────────
-            if "threat_results" in st.session_state:
-                for idx, res in enumerate(st.session_state["threat_results"]):
+            if "intent_results" in st.session_state:
+                for idx, res in enumerate(st.session_state["intent_results"]):
                     label_colors = {
                         "Logistical Coordination":  "#63b3ed",
-                        "Veiled Coercion":          "#fc8181",
-                        "Social Grooming":          "#fbd38d",
+                        "Directive or Request":          "#fc8181",
+                        "Social Relationship":          "#fbd38d",
                         "Financial Transaction":    "#68d391",
                         "Routine Communication":    "#a0aec0",
-                        "Information Suppression":  "#d6bcfa",
-                        "Coded Language Usage":     "#f6ad55",
+                        "Confidentiality or Discretion":  "#d6bcfa",
+                        "Indirect or Euphemistic Language":     "#f6ad55",
                     }
 
                     full_email_obj = cp.get_email_by_id(res.get("id", "")) or res
@@ -1100,7 +1100,7 @@ with tabs[4]:
                             </details>
                         </div>""", unsafe_allow_html=True)
                     else:
-                        badge = threat_badge(res["top_label"], res["top_score"])
+                        badge = intent_badge(res["top_label"], res["top_score"])
                         score_bars_html = "".join(
                             score_bar(s["label"], s["score"],
                                       label_colors.get(s["label"], "#63b3ed"))
@@ -1120,7 +1120,7 @@ with tabs[4]:
                                     View Full Details & Scores
                                 </summary>
                                 <div style="margin-top: 12px; margin-bottom: 16px;">
-                                    <strong style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">All Threat Scores</strong>
+                                    <strong style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">All Label Scores</strong>
                                     <div style="margin-top: 8px;">{score_bars_html}</div>
                                 </div>
                                 <strong style="font-size:0.85rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">Full Email Body</strong>
@@ -1177,7 +1177,7 @@ st.markdown("""
 <div style="margin-top:40px;padding:22px;border-top:1px solid rgba(99,179,237,0.12);text-align:center">
     <span style="color:#4a5568;font-size:0.75rem">
         🔬 Forensic Entity-Action Profiler &nbsp;·&nbsp;
-        Ameen K.P | EFLU · Data: jmail.world FOIA corpus
+        Ameen · Data: jmail.world FOIA corpus
     </span>
 </div>
 """, unsafe_allow_html=True)

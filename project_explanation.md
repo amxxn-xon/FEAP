@@ -24,8 +24,8 @@ The project rests heavily on state-of-the-art Python Data Science and NLP librar
 The backend is structured efficiently around a base class, `CorpusProcessor`, which all 5 specialized analytic modules inherit from.
 
 ### The Wordlists (Dictionaries)
-At the top of the file, four critical sets define the "cipher" dictionaries:
-*   `FOOD_CODE_WORDS` & `EUPHEMISM_WORDS`: Lists of high-risk coded words (e.g., pizza, massage, island).
+At the top of the file, four seed sets define the wordlists:
+*   `FOOD_TERMS` & `CANDIDATE_EUPHEMISMS`: Words to check for non-literal uses in context (e.g., pizza, massage, island).
 *   `HEDGE_WORDS`: Modal verbs used to soften communication or build plausible deniability (e.g., might, perhaps, presumably).
 *   `LOGISTIC_VERBS`: Verbs indicating movement or arrangement (e.g., arrange, deliver, transport).
 
@@ -49,7 +49,7 @@ This class handles all data loading and filtering without repeating code.
 *   **`analyse()`:** Iterates through emails, grabs all the entities, and pairs them together to form a "co-occurrence network" (e.g., if "John" and "Paris" are in the same email about "massage", the edge weight between them increases).
 
 ### Sub-Module 3: `ContextDecoder` (Gensim LDA)
-*   **Purpose:** Prove statistically what an email is structurally about, bypassing the coded word.
+*   **Purpose:** Prove statistically what an email is structurally about, beyond the keyword itself.
 *   **`_tokenize()`:** Custom tokenizer stripping out stopwords (e.g., 'the', 'is', 'a').
 *   **`analyse()`:** Takes all emails hitting the keyword and turns them into a "Bag of Words" (`doc2bow`). It trains an Unsupervised `LdaModel` over 10 passes to generate `num_topics`. It outputs the hidden themes and assigns a dominant topic back to each specific email.
 
@@ -57,22 +57,22 @@ This class handles all data loading and filtering without repeating code.
 *   **Purpose:** Measure anomalies in language over time.
 *   **`analyse()`:** Uses Pandas DataFrames to map every single email chronologically. It compares `HEDGE_WORDS` counts versus total word counts to get a `hedge_density`. It then applies a `.rolling(10).mean()` to smooth out the data and visually show spikes where the network suddenly starts hedging their language heavily—indicating pressure or panic.
 
-### Sub-Module 5: `ThreatAssessor` (Transformers)
+### Sub-Module 5: `IntentLabeller` (Transformers, exploratory)
 *   **Purpose:** Assign an "Intent Score" to communications.
 *   **`get_pipeline()`:** Caches a Zero-Shot classification pipeline natively in PyTorch so it doesn't reload.
-*   **`assess_email()`:** Feeds truncated emails to the AI model alongside specific labels (`Logistical Coordination`, `Veiled Coercion`, `Social Grooming`, etc.). The model returns a percentage score judging how likely the email reflects one of those illicit intents. These scores are exploratory: they have not been validated against human annotation.
+*   **`assess_email()`:** Feeds truncated emails to the AI model alongside specific labels (`Logistical Coordination`, `Directive or Request`, `Social Relationship`, etc.). The model returns a percentage score for how closely the email matches each label. These scores are exploratory: they have not been validated against human annotation.
 
 ---
 
 ## 🎨 4. Frontend UI Breakdown (`app.py`)
 This ties everything together into a responsive, premium user interface.
 
-*   **Custom Theming:** A huge block of Custom CSS injects variables for a "Glassmorphism" light mode interface. It modifies exact UI elements (disabling Streamlit's default headers, expanding sidebars, creating custom Token Pills and Threat Badges).
+*   **Custom Theming:** A huge block of Custom CSS injects variables for a "Glassmorphism" light mode interface. It modifies exact UI elements (disabling Streamlit's default headers, expanding sidebars, creating custom Token Pills and Intent Badges).
 *   **Sidebar State:** Controls the keyword you are targeting. It features "Quick Targets" (pizza, massage, island) which uses `st.session_state` to immediately force a reload when clicked. Also includes sliders adjusting `num_topics` for Gensim.
 *   **Hero Dashboard Layout:** A globally computed Hero section shows total hits across the corpus for the targeted keyword.
 *   **5-Tab Navigation System:** The app splits into 5 `st.tabs` mapping identically to the 5 `engine.py` modules.
     *   **Tab 1 (X-Ray):** Shows dependency relations, calculates the logistic vs hedging percentages via metric cards, and outputs custom Token Pills formatted to show the exact Part of Speech.
     *   **Tab 2 (Spiderweb):** Feeds the graph edges into `streamlit_agraph` for an interactive, draggable network node visualization. Nodes are color-coded based on Entity Type (Blue = Person, Red = Org, etc).
     *   **Tab 3 (Decoder):** Outputs the LDA clusters in customized flex-box card arrays, mapping confidence levels of different semantic themes.
-    *   **Tab 4 (Timeline):** Displays `st.line_chart` showing off the rolling Pandas averages of language shifts. Extrapolates out peak threat timestamps.
+    *   **Tab 4 (Timeline):** Displays `st.line_chart` showing off the rolling Pandas averages of language shifts. Highlights the emails where hedging and logistical language peak.
 *   **Error Handling / Fallbacks:** If the user fails to install heavy libraries (like `spacy` or `gensim`), the UI gracefully throws an error but provides a regex/counter-based fallback to guarantee the dashboard still boots.
