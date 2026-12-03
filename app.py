@@ -19,6 +19,15 @@ import streamlit as st  # type: ignore
 import sys, os, time
 
 sys.path.insert(0, os.path.dirname(__file__))
+
+# The file watcher is off (see .streamlit/config.toml), so after a redeploy a
+# running server can still hold the previous engine module. Reload it once if
+# it is out of date, instead of failing on the import below.
+import importlib
+import engine as _engine  # type: ignore
+if not hasattr(_engine, "IntentLabeller"):
+    importlib.reload(_engine)
+
 from engine import (  # type: ignore
     CorpusProcessor, SyntacticXRay, EntitySpiderweb,
     ContextDecoder, DiachronicTimeline, IntentLabeller,
