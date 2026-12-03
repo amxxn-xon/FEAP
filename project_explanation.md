@@ -1,9 +1,9 @@
 # 🔬 Forensic Entity-Action Profiler (FEAP)
 
 ## 1. Project Overview
-**FEAP** is an advanced, Object-Oriented Natural Language Processing (NLP) dashboard built to decode weaponized language and "logistical ciphers" (hidden meanings). Specifically tailored for the Epstein email corpus, it analyzes pragmatics finding out if seemingly innocent words (like *pizza* or *massage*) are actually functioning as coded terms for illicit logistics. 
+**FEAP** is an object-oriented natural language processing (NLP) dashboard for exploratory forensic-linguistic analysis of the publicly released Epstein email corpus. Its pragmatic question is whether everyday words (like *pizza* or *massage*) are used with non-literal, euphemistic meanings in context. It surfaces candidates for close reading rather than drawing conclusions about what any message means.
 
-It does this through syntactic dependency parsing, entity graph mappings, topic modeling, time-series analysis, and zero-shot threat classification.
+It does this through syntactic dependency parsing, entity graph mappings, topic modeling, time-series analysis, and exploratory zero-shot intent labelling.
 
 ---
 
@@ -60,7 +60,7 @@ This class handles all data loading and filtering without repeating code.
 ### Sub-Module 5: `ThreatAssessor` (Transformers)
 *   **Purpose:** Assign an "Intent Score" to communications.
 *   **`get_pipeline()`:** Caches a Zero-Shot classification pipeline natively in PyTorch so it doesn't reload.
-*   **`assess_email()`:** Feeds truncated emails to the AI model alongside specific labels (`Logistical Coordination`, `Veiled Coercion`, `Social Grooming`, etc.). The model returns a percentage score judging how likely the email reflects one of those illicit intents.
+*   **`assess_email()`:** Feeds truncated emails to the AI model alongside specific labels (`Logistical Coordination`, `Veiled Coercion`, `Social Grooming`, etc.). The model returns a percentage score judging how likely the email reflects one of those illicit intents. These scores are exploratory: they have not been validated against human annotation.
 
 ---
 
